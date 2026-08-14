@@ -1,0 +1,10 @@
+---
+import Base from "../layouts/Base.astro"
+import CentrosList from "../components/CentrosList.jsx"
+---
+<Base
+  title="Centros de acopio"
+  subtitle="Filtra por departamento y ciudad para encontrar centros de acopio en Colombia."
+>
+  <CentrosList client:load />
+</Base>

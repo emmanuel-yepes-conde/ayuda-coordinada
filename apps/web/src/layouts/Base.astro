@@ -1,0 +1,30 @@
+---
+import "../styles/global.css"
+
+const { title = "Ayuda Coordinada", subtitle, fullHeight = false } = Astro.props
+const path = Astro.url.pathname
+const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body class={fullHeight ? "full-height" : ""}>
+    <header class="site">
+      <div class="inner">
+        <a class="brand" href="/">🤝 Ayuda Coordinada</a>
+        <nav class="links">
+          <a href="/centros/nuevo" class={isActive("/centros") ? "active" : ""}>Registrar centro</a>
+        </nav>
+      </div>
+    </header>
+    <main class={fullHeight ? "page page-split" : "page"}>
+      <h1>{title}</h1>
+      {subtitle && <p class="subtitle">{subtitle}</p>}
+      <slot />
+    </main>
+  </body>
+</html>
