@@ -1,7 +1,12 @@
 ---
 import "../styles/global.css"
 
-const { title = "Ayuda Coordinada", subtitle, fullHeight = false } = Astro.props
+const {
+  title = "Ayuda Coordinada",
+  subtitle,
+  fullHeight = false,
+  showHeading = true,
+} = Astro.props
 const path = Astro.url.pathname
 const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
 ---
@@ -10,21 +15,53 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Encontrá centros de acopio comunitarios por departamento y municipio en Colombia."
+    />
+    <meta name="theme-color" content="#0d0c0c" />
     <title>{title}</title>
   </head>
   <body class={fullHeight ? "full-height" : ""}>
+    <!--
+      THESIS: A community route board makes geography and trust the journey; it refuses generic dashboard chrome.
+      OWN-WORLD: Kanagawa Dragon charcoal layers, moss actions, warm route lines, and quiet 8px controls.
+      STORY: Donors understand the limits, choose a geography, inspect an unverified center, and reveal contact deliberately.
+      FIRST VIEWPORT: A donor thesis and primary action lead; the department-to-center route sits beside them at wide widths.
+      FORM: Approved canonical Stitch landing, seed stitch-7746496471aa44359d9b0df85b928537.
+      FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+    -->
+    <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
     <header class="site">
       <div class="inner">
-        <a class="brand" href="/">🤝 Ayuda Coordinada</a>
-        <nav class="links">
-          <a href="/centros/nuevo" class={isActive("/centros") ? "active" : ""}>Registrar centro</a>
+        <a class="brand" href="/" aria-label="Ayuda Coordinada, inicio">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 27C9.5 23.3 5 19.5 5 13.5A6.5 6.5 0 0 1 16 8.8a6.5 6.5 0 0 1 11 4.7c0 6-4.5 9.8-11 13.5Z" />
+            <path d="M10 16h12M16 10v12" />
+          </svg>
+          <span>Ayuda Coordinada</span>
+        </a>
+        <nav class="links" aria-label="Navegación principal">
+          <a href="/" class={isActive("/") ? "active" : ""} aria-current={isActive("/") ? "page" : undefined}>Inicio</a>
+          <a href="/#centros">Centros</a>
+          <a href="/#como-funciona">Cómo funciona</a>
         </nav>
       </div>
     </header>
-    <main class={fullHeight ? "page page-split" : "page"}>
-      <h1>{title}</h1>
-      {subtitle && <p class="subtitle">{subtitle}</p>}
+    <main id="main-content" class={fullHeight ? "page page-split" : "page"} tabindex="-1">
+      {showHeading && (
+        <header class="page-heading">
+          <h1>{title}</h1>
+          {subtitle && <p class="subtitle">{subtitle}</p>}
+        </header>
+      )}
       <slot />
     </main>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <strong>Ayuda Coordinada</strong>
+        <p>La información es publicada por cada centro y todavía no ha sido verificada.</p>
+      </div>
+    </footer>
   </body>
 </html>
