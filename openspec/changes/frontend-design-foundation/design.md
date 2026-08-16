@@ -2,7 +2,7 @@
 
 ## Current Status and Next Action
 
-**Design readiness passed on 2026-08-15.** The maintainer explicitly approved (`aprobADO`) the complete canonical mobile and Desktop/Wide Stitch design set. Work Unit 1 implementation now exists and passed its focused build and responsive harness; 2 of 10 tasks are complete. Discovery, Detail, and final implementation acceptance remain pending. The overall change is not verified, accepted, releasable, or archived.
+**Design readiness passed on 2026-08-15.** The maintainer explicitly approved (`aprobADO`) the complete canonical mobile and Desktop/Wide Stitch design set. Phase 4 implementation acceptance passed the Discovery 17-check guard, Detail 18-assertion guard, and final 36-assertion acceptance harness; all 10 tasks are complete. The change is ready for independent `sdd-verify` and is not yet SDD-verified, releasable, or archived.
 
 ### Design Readiness
 
@@ -16,18 +16,18 @@
 
 ### Implementation Acceptance
 
-- [ ] Contrast against actual semantic uses.
-- [ ] Actual keyboard/focus, real `aria-live`, and focus management.
-- [ ] Reduced-motion behavior.
-- [ ] 320 px reflow and tablet transitions.
-- [ ] Live API fidelity.
-- [ ] Privacy enforcement for contact reveal.
+- [x] Contrast against actual semantic uses.
+- [x] Actual keyboard/focus, real `aria-live`, and focus management.
+- [x] Reduced-motion behavior.
+- [x] 320 px reflow and tablet transitions.
+- [x] Live API fidelity.
+- [x] Privacy enforcement for contact reveal.
 
-These runtime checks remain mandatory before the implementation is verified or releasable and MUST NOT be waived or marked complete from design evidence.
+These runtime checks were mandatory, were not waived from design evidence, and passed against the running implementation. Independent `sdd-verify` still gates verification and release.
 
 ## Technical Approach
 
-Build a read-only donor slice on the existing Astro + React island boundary: `/` becomes landing/discovery; `/centros/detalle?id=…` becomes donor-safe detail. `lib/api.js` remains the transport boundary. The design-readiness evidence and final human approval defined in `design/frontend-design-foundation/design-evidence.md` are complete, so implementation may begin; runtime checks separately gate implementation acceptance and release.
+The completed read-only donor slice uses the existing Astro + React island boundary: `/` provides landing/discovery; `/centros/detalle?id=…` provides donor-safe detail. `lib/api.js` remains the transport boundary. Design-readiness evidence and final human approval permitted implementation, and Phase 4 runtime checks now prove implementation acceptance; independent `sdd-verify` separately gates release.
 
 ## Architecture and Information Architecture
 
@@ -85,21 +85,22 @@ Control borders use `#7a8382` on `#1D1C19` (4.38:1). Disabled state also uses sh
 
 | Decision | Rejected alternative | Rationale |
 |---|---|---|
-| Foundation → discovery → detail auto-chain | One oversized PR | Keeps each unit below the configured 800-line review budget and independently revertible. |
+| One PR with maintainer-approved `size:exception` | Chained PR delivery | Applies the authoritative `exception-ok` decision and 8,000-line review budget while retaining independently revertible work-unit boundaries. |
 | Stitch evidence before source | Code-first polish | Required evidence gate; prevents polishing unsupported IA. |
 | Impeccable after approval, project-scoped and pinned | Install now/runtime dependency | It is later shared guidance, not application runtime; no install/init occurs in this phase. |
 | Frontend-only contact concealment | Claim privacy/access control | The API already returns contact and coordinates; only presentation changes. |
 
-No migration or backend rollback is required. Each later UI unit must preserve current API calls and can be reverted independently.
+No migration or backend rollback is required. Each UI work unit preserves current API calls and can be reverted independently within the single PR.
 
 ## File Changes and Verification
 
 | Path | Action |
 |---|---|
 | `design/frontend-design-foundation/stitch-evidence-manifest.md` | Maintain stable project, design-system asset, canonical/rejected screen IDs, visual review scope, and pending gate evidence. |
-| `Base.astro`, `index.astro`, `CentrosList.jsx`, `CentroDetalle.jsx`, `global.css` | Modify in later apply units only. |
+| `Base.astro`, `index.astro`, `CentrosList.jsx`, `CentroDetalle.jsx`, `global.css` | Implemented and accepted across Work Units 1–4. |
+| `openspec/changes/frontend-design-foundation/acceptance-runtime-harness.mjs` | Exercise final semantic contrast, keyboard/focus, announcements, reduced motion, responsive, API, and privacy acceptance against the running implementation. |
 
-Design-readiness verification includes the existing measured contrast evidence plus review that canonical candidates represent current-API fields/scope and unverified, approximate-location, and explicit contact-reveal constraints. Post-implementation acceptance verifies keyboard reachability, focus order, visible focus, names, activation, real announcements and focus management, 320 px reflow and tablet transitions, reduced motion, live current-API fidelity, and privacy enforcement. Component/E2E accessibility checks may be used when a runner is approved alongside the existing `pnpm build`. Stitch screenshots remain structural/visual evidence only and do not prove runtime accessibility or behavior. Production threat-matrix rows for documentation paths, Git selection/state, push, and PR commands are N/A: this change adds no executable classification, VCS automation, or process wrapper.
+Design-readiness verification includes the existing measured contrast evidence plus review that canonical candidates represent current-API fields/scope and unverified, approximate-location, and explicit contact-reveal constraints. Phase 4 implementation acceptance verified keyboard reachability, focus order, visible focus, names, activation, real announcements and focus management, 320 px reflow and tablet transitions, reduced motion, live current-API fidelity, and privacy enforcement through the controlled runtime harnesses, then passed the focused web build and prohibited-capability guards. Stitch screenshots remain structural/visual evidence only and do not prove runtime accessibility or behavior. Production threat-matrix rows for documentation paths, Git selection/state, push, and PR commands are N/A: this change adds no executable classification, VCS automation, or process wrapper.
 
 ## Evidence Model and Limitations
 
@@ -107,4 +108,4 @@ Design-readiness verification includes the existing measured contrast evidence p
 - Generated screens prove explicit consumption of the Kanagawa Dragon asset, but project-level `designTheme` binding remains unproven and empty after failed update attempts.
 - Kanagawa Dragon dark mode is the fixed visual direction; no light-mode alternative is in scope. The earlier direction confirmation was distinct from the final approval of the complete canonical screen set recorded on 2026-08-15.
 - Do not claim offline reproducibility, deterministic local exports, CLI lint/analyze parity, or accessibility proof from Stitch.
-- Design readiness and final explicit human approval are complete, so implementation may begin under the approved contract. Runtime checks remain mandatory before implementation acceptance or release.
+- Design readiness, implementation, and Phase 4 runtime acceptance are complete. Independent `sdd-verify` remains mandatory before release or archive.

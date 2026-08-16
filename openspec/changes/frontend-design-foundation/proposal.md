@@ -2,7 +2,7 @@
 
 ## Current Status and Next Action
 
-**Design readiness passed on 2026-08-15.** The maintainer explicitly approved (`aprobADO`) the complete canonical mobile and Desktop/Wide Stitch design set. Work Unit 1 implementation now exists and passed its focused build and responsive harness; 2 of 10 tasks are complete. Discovery, Detail, and final implementation acceptance remain pending. The overall change is not verified, accepted, releasable, or archived.
+**Design readiness passed on 2026-08-15.** The maintainer explicitly approved (`aprobADO`) the complete canonical mobile and Desktop/Wide Stitch design set. All four work units now pass their focused builds and runtime harnesses; all 10 implementation tasks are complete. The change is ready for independent `sdd-verify` and is not yet SDD-verified, releasable, or archived.
 
 ### Design Readiness
 
@@ -16,14 +16,14 @@
 
 ### Implementation Acceptance
 
-- [ ] Contrast against actual semantic uses.
-- [ ] Actual keyboard/focus, real `aria-live`, and focus management.
-- [ ] Reduced-motion behavior.
-- [ ] 320 px reflow and tablet transitions.
-- [ ] Live API fidelity.
-- [ ] Privacy enforcement for contact reveal.
+- [x] Contrast against actual semantic uses.
+- [x] Actual keyboard/focus, real `aria-live`, and focus management.
+- [x] Reduced-motion behavior.
+- [x] 320 px reflow and tablet transitions.
+- [x] Live API fidelity.
+- [x] Privacy enforcement for contact reveal.
 
-Implementation acceptance remains mandatory before release and MUST NOT be waived or marked complete from Stitch evidence.
+Implementation acceptance was not waived or inferred from Stitch evidence; it passed against the running implementation. Independent `sdd-verify` remains mandatory before release.
 
 ## Intent
 
@@ -88,8 +88,8 @@ None; no existing main specifications are present.
 
 ## Implementation Acceptance Success Criteria
 
-- [ ] Runtime checks prove actual semantic contrast, keyboard/focus, real `aria-live` and focus management, reduced motion, 320 px reflow and tablet transitions, live API fidelity, and privacy enforcement.
-- [ ] The implementation is not considered verified or releasable until every runtime check passes.
+- [x] Runtime checks prove actual semantic contrast, keyboard/focus, real `aria-live` and focus management, reduced motion, 320 px reflow and tablet transitions, live API fidelity, and privacy enforcement.
+- [x] Every implementation-acceptance runtime check passes; independent `sdd-verify` remains required before release.
 
 ## Risks and Mitigations
 
@@ -99,7 +99,7 @@ None; no existing main specifications are present.
 | Project-level Stitch design-theme binding is unproven | Medium | Record explicit asset consumption by screens and keep the empty/failed project binding limitation visible |
 | Stitch screens are mistaken for runtime proof | High | Keep runtime acceptance mandatory after implementation and prohibit completing it from screenshots |
 | Palette pairings fail accessibility | Medium | Measure semantic states before approval |
-| Implementation exceeds 800 lines | High | Auto-chain foundation, discovery, and detail units |
+| One-PR implementation creates a large review surface | Accepted | Use the maintainer-approved `size:exception`, an 8,000-line review budget, and independently revertible work-unit boundaries |
 
 ## Rollback Boundaries
 
@@ -107,4 +107,4 @@ Stitch evidence records, Impeccable tooling, and later implementation revert ind
 
 ## Delivery Implications
 
-Use `auto-chain` above the 800-line budget. Approved Stitch resource lineage, design constraints, measured contrast evidence, and recorded final human approval permit implementation to begin. Runtime checks separately gate implementation acceptance and release. Stitch does not provide repository-native editable source, offline reproducibility, deterministic local exports, CLI lint/analyze parity, or accessibility proof.
+Use `exception-ok`: one PR with the maintainer-approved `size:exception` and an 8,000-line review budget. No chained PR strategy applies; the four work units remain review and rollback boundaries within the single PR. Approved Stitch resource lineage, design constraints, measured contrast evidence, and recorded final human approval permitted implementation to begin. Runtime checks separately gate implementation acceptance and release. Stitch does not provide repository-native editable source, offline reproducibility, deterministic local exports, CLI lint/analyze parity, or accessibility proof.

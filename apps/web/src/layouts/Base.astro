@@ -9,6 +9,7 @@ const {
 } = Astro.props
 const path = Astro.url.pathname
 const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
+const centersActive = path.startsWith("/centros")
 ---
 <!doctype html>
 <html lang="es">
@@ -42,8 +43,8 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
           <span>Ayuda Coordinada</span>
         </a>
         <nav class="links" aria-label="Navegación principal">
-          <a href="/" class={isActive("/") ? "active" : ""} aria-current={isActive("/") ? "page" : undefined}>Inicio</a>
-          <a href="/#centros">Centros</a>
+          <a href="/" data-nav="home" class={isActive("/") ? "active" : ""} aria-current={isActive("/") ? "page" : undefined}>Inicio</a>
+          <a href="/centros" data-nav="centers" class={centersActive ? "active" : ""} aria-current={centersActive ? "page" : undefined}>Centros</a>
           <a href="/#como-funciona">Cómo funciona</a>
         </nav>
       </div>
@@ -59,9 +60,31 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
     </main>
     <footer class="site-footer">
       <div class="footer-inner">
-        <strong>Ayuda Coordinada</strong>
-        <p>La información es publicada por cada centro y todavía no ha sido verificada.</p>
+        <div>
+          <strong>Ayuda Coordinada</strong>
+          <p>La información es publicada por cada centro y todavía no ha sido verificada.</p>
+        </div>
+        <a href="/centros">Explorar centros</a>
       </div>
     </footer>
+    <script>
+      const updateActiveNavigation = () => {
+        const home = document.querySelector('[data-nav="home"]')
+        const centers = document.querySelector('[data-nav="centers"]')
+        const discoveryOnHome = window.location.pathname === "/" && window.location.hash === "#centros"
+
+        if (!(home instanceof HTMLAnchorElement) || !(centers instanceof HTMLAnchorElement)) return
+
+        home.classList.toggle("active", window.location.pathname === "/" && !discoveryOnHome)
+        centers.classList.toggle("active", window.location.pathname.startsWith("/centros") || discoveryOnHome)
+        if (window.location.pathname === "/" && !discoveryOnHome) home.setAttribute("aria-current", "page")
+        else home.removeAttribute("aria-current")
+        if (window.location.pathname.startsWith("/centros") || discoveryOnHome) centers.setAttribute("aria-current", "page")
+        else centers.removeAttribute("aria-current")
+      }
+
+      updateActiveNavigation()
+      window.addEventListener("hashchange", updateActiveNavigation)
+    </script>
   </body>
 </html>

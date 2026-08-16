@@ -8,13 +8,13 @@ import CentrosList from "../components/CentrosList.jsx"
 >
   <section class="landing-hero" aria-labelledby="landing-title">
     <div class="landing-hero__content">
-      <h1 id="landing-title">Encontrá dónde tu ayuda hace falta hoy</h1>
+      <h1 id="landing-title">Encontrá centros comunitarios en tu ruta</h1>
       <p>
-        Consultá centros de acopio por departamento y municipio. Antes de coordinar,
-        revisá qué información publicó cada comunidad.
+        Explorá centros de acopio por departamento y municipio. Revisá la información
+        publicada por cada comunidad antes de coordinar.
       </p>
       <div class="landing-actions">
-        <a class="button-link primary" href="#centros">Buscar centros</a>
+        <a class="button-link primary" href="/centros">Buscar centros</a>
         <a class="button-link secondary" href="#como-funciona">Cómo funciona</a>
       </div>
     </div>
@@ -39,8 +39,8 @@ import CentrosList from "../components/CentrosList.jsx"
 
   <section id="centros" class="landing-section discovery-foundation" aria-labelledby="centros-title">
     <header class="section-intro">
-      <h2 id="centros-title">Centros cerca de vos</h2>
-      <p>Filtrá únicamente por la ubicación que el servicio puede confirmar.</p>
+      <h2 id="centros-title">Centros por ubicación</h2>
+      <p>Filtrá por departamento y municipio, la ubicación aproximada disponible en el servicio.</p>
     </header>
     <CentrosList client:visible />
   </section>

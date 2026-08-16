@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { createServer } from "node:http"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -12,6 +12,8 @@ let browserSocket
 let requestId = 0
 let centersFailuresRemaining = 0
 let municipalityFailuresRemaining = 0
+let delayedAntioquiaResponsesRemaining = 0
+const apiRequests = []
 
 const fixtures = [
   {
@@ -66,6 +68,17 @@ function json(response, status, value) {
 const api = createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:3001")
 
+  if (request.method === "OPTIONS") {
+    response.writeHead(204, {
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Origin": "*",
+    })
+    return response.end()
+  }
+
+  apiRequests.push({ method: request.method, path: url.pathname })
+
   if (url.pathname === "/api/departamentos") {
     return json(response, 200, ["Antioquia", "Cundinamarca", "Amazonas"])
   }
@@ -81,7 +94,12 @@ const api = createServer((request, response) => {
       Cundinamarca: ["Bogotá"],
       Amazonas: ["Leticia"],
     }
-    return json(response, 200, values[url.searchParams.get("departamento")] || [])
+    const departamento = url.searchParams.get("departamento")
+    if (departamento === "Antioquia" && delayedAntioquiaResponsesRemaining > 0) {
+      delayedAntioquiaResponsesRemaining -= 1
+      return setTimeout(() => json(response, 200, values[departamento]), 350)
+    }
+    return json(response, 200, values[departamento] || [])
   }
 
   if (url.pathname === "/api/centros") {
@@ -106,7 +124,7 @@ function wait(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds))
 }
 
-async function waitForHttp(url, attempts = 80) {
+async function waitForHttp(url, attempts = 300) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const response = await fetch(url)
@@ -180,6 +198,7 @@ async function pressTab() {
 
 async function startRuntime() {
   await new Promise((resolve) => api.listen(3001, "127.0.0.1", resolve))
+  console.log("Controlled current-API server ready at http://127.0.0.1:3001")
 
   const web = spawn(
     "corepack",
@@ -192,7 +211,10 @@ async function startRuntime() {
     },
   )
   processes.push(web)
+  web.stdout.on("data", (chunk) => process.stdout.write(chunk))
+  web.stderr.on("data", (chunk) => process.stderr.write(chunk))
   await waitForHttp("http://127.0.0.1:4321/")
+  console.log("Corepack web development server ready at http://127.0.0.1:4321")
 
   const profile = await mkdtemp(join(tmpdir(), "discovery-cdp-"))
   const edge = spawn(edgePath, [
@@ -218,7 +240,13 @@ async function startRuntime() {
   })
   await browserSocket.send("Page.navigate", { url: webUrl })
   await waitForExpression("document.readyState === 'complete'", "document load")
-  await evaluate("document.querySelector('#centros').scrollIntoView()")
+  const islandSelector = '#centros astro-island[client="visible"]'
+  const discoverySelector = `${islandSelector} .discovery`
+  await waitForExpression(`Boolean(document.querySelector('${islandSelector}[ssr]'))`, "server-rendered Discovery island")
+  await waitForExpression(`Boolean(document.querySelector('${discoverySelector}'))`, "server-rendered Discovery content")
+  await evaluate(`document.querySelector('${discoverySelector}').scrollIntoView({ behavior: "instant", block: "center" })`)
+  await waitForExpression(`(() => { const rect = document.querySelector('${discoverySelector}').getBoundingClientRect(); return rect.top < innerHeight && rect.bottom > 0 })()`, "Discovery content viewport intersection")
+  await waitForExpression(`!document.querySelector('${islandSelector}').hasAttribute("ssr")`, "client:visible Discovery hydration")
   await waitForExpression("document.querySelector('#depto-select') && !document.querySelector('#depto-select').disabled", "hydrated department control")
   await waitForExpression("document.querySelectorAll('.center-card, .necesidad').length > 0", "initial center results")
 
@@ -259,73 +287,116 @@ async function observeCurrentFailures() {
 async function verifyDiscovery() {
   const initial = await evaluate(`(() => ({
     exposedPrivateData: ["María Restrepo", "300 555 0101", "6.2442", "-75.5812"].some((value) => document.body.innerText.includes(value)),
-    forbiddenControls: ["Buscar", "Distancia", "Verificado", "Inventario", "Reportar necesidad"].filter((value) => document.body.innerText.includes(value)),
+    forbiddenControls: [...document.querySelectorAll('.discovery-toolbar button, .discovery-toolbar a, .discovery-toolbar input, .discovery-toolbar select, .discovery-results button, .discovery-results a, .discovery-results input, .discovery-results select')]
+      .map((control) => [control.innerText, control.getAttribute('aria-label'), control.getAttribute('placeholder')].filter(Boolean).join(' '))
+      .filter((name) => /buscar|distancia|inventario|reportar|registrar|crear|editar|eliminar|verificar/i.test(name)),
     unverifiedCount: [...document.querySelectorAll('.center-card')].filter((card) => card.innerText.includes("Centro no verificado")).length,
     approximateLocation: document.body.innerText.includes("Medellín, Antioquia"),
-    optionalFieldLeak: document.querySelector('[data-center-id="centro-minimo"]')?.innerText.includes("null") || false,
-    resultStateCount: document.querySelectorAll('[data-result-state]').length,
-    announcement: document.querySelector('[role="status"]')?.innerText || "",
+    optionalCardText: [...document.querySelectorAll('.center-card')]
+      .find((card) => card.querySelector('h3')?.textContent === "Punto Comunitario Bello")?.innerText || "",
+    resultStateCount: document.querySelector('.discovery-results')?.children.length || 0,
+    announcement: document.querySelector('.discovery-results [role="status"]')?.innerText || "",
   }))()`)
 
+  await setSelect("#depto-select", "Antioquia")
+  await waitForExpression("[...document.querySelectorAll('#municipio-select option')].some((option) => option.value === 'Medellín')", "Antioquia municipalities")
+  await waitForExpression("document.querySelectorAll('.discovery-results .center-card').length === 2", "Antioquia center results")
+  const discoveryInteractiveOrder = await evaluate(`(() => [...document.querySelectorAll('.discovery select:not([disabled]), .discovery button:not([disabled]), .discovery a[href]')]
+    .filter((control) => control.getClientRects().length > 0)
+    .map((control) => ({
+      id: control.id,
+      detailAction: control.matches('a[href^="/centros/detalle?id="]') && control.textContent.trim() === 'Ver centro',
+    })))()`)
   await evaluate("document.querySelector('#depto-select').focus()")
   await pressTab()
   const firstTab = await evaluate("document.activeElement.id")
   await pressTab()
-  const secondTab = await evaluate("document.activeElement.matches('.center-card__action')")
+  const secondTab = await evaluate("document.activeElement.matches('a[href^=\"/centros/detalle?id=\"]') && document.activeElement.textContent.trim() === 'Ver centro'")
 
   await waitForExpression("document.body.innerText.includes('Imagen no disponible')", "image fallback")
 
+  delayedAntioquiaResponsesRemaining = 1
+  await setSelect("#depto-select", "Cundinamarca")
   await setSelect("#depto-select", "Antioquia")
-  await waitForExpression("[...document.querySelectorAll('#municipio-select option')].some((option) => option.value === 'Medellín')", "Antioquia municipalities")
-  await setSelect("#municipio-select", "Medellín")
-  await waitForExpression("document.body.innerText.includes('Red Solidaria Medellín')", "Medellín result")
-
-  municipalityFailuresRemaining = 1
+  await wait(25)
   await setSelect("#depto-select", "Cundinamarca")
   const municipalityReset = await evaluate("document.querySelector('#municipio-select').value === ''")
-  await waitForExpression(`document.querySelector('[data-geography-state="error"]')`, "municipality failure")
-  await evaluate(`document.querySelector('[data-geography-state="error"] button').click()`)
-  await waitForExpression("[...document.querySelectorAll('#municipio-select option')].some((option) => option.value === 'Bogotá')", "municipality retry")
+  await waitForExpression("[...document.querySelectorAll('#municipio-select option')].some((option) => option.value === 'Bogotá')", "newer Cundinamarca municipalities")
+  await wait(400)
+  const staleMunicipalityBlocked = await evaluate(`(() => {
+    const values = [...document.querySelectorAll('#municipio-select option')].map((option) => option.value);
+    return values.includes('Bogotá') && !values.includes('Medellín');
+  })()`)
+
+  municipalityFailuresRemaining = 1
+  await setSelect("#depto-select", "Antioquia")
+  await waitForExpression(`Boolean([...document.querySelectorAll('[role="alert"]')].find((alert) => alert.innerText.includes('municipios')))`, "municipality failure")
+  await evaluate(`([...document.querySelectorAll('[role="alert"]')].find((alert) => alert.innerText.includes('municipios'))?.querySelector('button')).click()`)
+  await waitForExpression("[...document.querySelectorAll('#municipio-select option')].some((option) => option.value === 'Medellín')", "municipality retry")
 
   centersFailuresRemaining = 1
-  await setSelect("#depto-select", "Antioquia")
-  const loadingStateCount = await evaluate("document.querySelectorAll('[data-result-state]').length")
-  await waitForExpression(`document.querySelector('[data-result-state="error"]')`, "exclusive error state")
-  const error = await evaluate(`(() => ({
-    stateCount: document.querySelectorAll('[data-result-state]').length,
-    resultCards: document.querySelectorAll('.center-card').length,
-    hasAlert: Boolean(document.querySelector('[data-result-state="error"][role="alert"]')),
-    hasRetry: Boolean(document.querySelector('[data-result-state="error"] button')),
+  await setSelect("#depto-select", "Cundinamarca")
+  await waitForExpression("document.querySelector('.discovery-results').getAttribute('aria-busy') === 'true'", "loading state")
+  const loading = await evaluate(`(() => ({
+    ariaBusy: document.querySelector('.discovery-results').getAttribute('aria-busy') === 'true',
+    loadingAnnounced: document.querySelector('.discovery-results > .results-state[role="status"]')?.innerText.includes('Cargando centros') || false,
+    hasEmpty: Boolean(document.querySelector('.discovery-results > .results-state.empty')),
+    hasError: Boolean(document.querySelector('.discovery-results > .results-state[role="alert"]')),
+    hasResults: Boolean(document.querySelector('.discovery-results > .results-success')),
   }))()`)
-  await evaluate(`document.querySelector('[data-result-state="error"] button').click()`)
-  await waitForExpression("document.querySelectorAll('.center-card').length === 2", "center retry")
+  await waitForExpression(`Boolean(document.querySelector('.discovery-results [role="alert"]'))`, "exclusive error state")
+  const error = await evaluate(`(() => ({
+    stateCount: document.querySelector('.discovery-results').children.length,
+    resultCards: document.querySelectorAll('.discovery-results .center-card').length,
+    hasAlert: Boolean(document.querySelector('.discovery-results [role="alert"]')),
+    hasRetry: [...document.querySelectorAll('.discovery-results button')].some((button) => button.textContent.trim() === 'Reintentar carga'),
+  }))()`)
+  await evaluate(`([...document.querySelectorAll('.discovery-results button')].find((button) => button.textContent.trim() === 'Reintentar carga')).click()`)
+  await waitForExpression("document.querySelectorAll('.discovery-results .center-card').length === 1", "center retry")
+  const centerRetryRecovered = await evaluate("document.body.innerText.includes('Red Vecinal Bogotá') && !document.querySelector('.discovery-results [role=\"alert\"]')")
 
   await setSelect("#depto-select", "Amazonas")
-  await waitForExpression(`document.querySelector('[data-result-state="empty"]')`, "empty state")
+  await waitForExpression(`document.querySelector('.discovery-results [role="status"]')?.innerText.includes('Amazonas')`, "empty state")
   const empty = await evaluate(`(() => ({
-    stateCount: document.querySelectorAll('[data-result-state]').length,
-    hasStatus: Boolean(document.querySelector('[data-result-state="empty"][role="status"]')),
-    text: document.querySelector('[data-result-state="empty"]')?.innerText || "",
+    stateCount: document.querySelector('.discovery-results').children.length,
+    hasStatus: Boolean(document.querySelector('.discovery-results [role="status"]')),
+    hasAlert: Boolean(document.querySelector('.discovery-results [role="alert"]')),
+    resultCards: document.querySelectorAll('.discovery-results .center-card').length,
+    text: document.querySelector('.discovery-results [role="status"]')?.innerText || "",
   }))()`)
 
+  const requestContract = {
+    methods: [...new Set(apiRequests.map((request) => request.method))],
+    paths: [...new Set(apiRequests.map((request) => request.path))],
+  }
+
   const checks = {
+    currentReadApisOnly: requestContract.methods.length === 1 && requestContract.methods[0] === "GET" &&
+      ["/api/departamentos", "/api/municipios", "/api/centros"].every((path) => requestContract.paths.includes(path)) &&
+      requestContract.paths.every((path) => ["/api/departamentos", "/api/municipios", "/api/centros", "/missing-image.jpg"].includes(path)),
     noPrivateData: !initial.exposedPrivateData,
     noForbiddenControls: initial.forbiddenControls.length === 0,
     everyInitialCardUnverified: initial.unverifiedCount === 3,
     approximateLocation: initial.approximateLocation,
-    absentOptionalFieldsSafe: !initial.optionalFieldLeak,
+    absentOptionalFieldsSafe: initial.optionalCardText.includes("Punto Comunitario Bello") &&
+      !/null|undefined|Recepción:|Destino informado:/.test(initial.optionalCardText),
     resultsAnnounced: initial.announcement.includes("3 centros"),
     oneInitialResultState: initial.resultStateCount === 1,
-    keyboardOrder: firstTab === "municipio-select" && secondTab,
+    keyboardOrder: discoveryInteractiveOrder[0]?.id === "depto-select" &&
+      discoveryInteractiveOrder[1]?.id === "municipio-select" &&
+      discoveryInteractiveOrder.slice(2).length > 0 &&
+      discoveryInteractiveOrder.slice(2).every((control) => control.detailAction) &&
+      firstTab === "municipio-select" && secondTab,
     imageFallback: true,
     municipalityReset,
+    staleMunicipalityResponseBlocked: staleMunicipalityBlocked,
     municipalityRetry: true,
-    loadingExclusive: loadingStateCount === 1,
+    loadingExclusiveAndAnnounced: loading.ariaBusy && loading.loadingAnnounced && !loading.hasEmpty && !loading.hasError && !loading.hasResults,
     errorExclusiveAndActionable: error.stateCount === 1 && error.resultCards === 0 && error.hasAlert && error.hasRetry,
-    centerRetry: true,
-    emptyExclusiveAndAnnounced: empty.stateCount === 1 && empty.hasStatus && empty.text.includes("Amazonas"),
+    centerRetry: centerRetryRecovered,
+    emptyExclusiveAndAnnounced: empty.stateCount === 1 && empty.hasStatus && !empty.hasAlert && empty.resultCards === 0 && empty.text.includes("Amazonas"),
   }
-  console.log(JSON.stringify({ mode: "VERIFY", checks, details: { initial, error, empty } }, null, 2))
+  console.log(JSON.stringify({ mode: "VERIFY", checks, details: { initial, discoveryInteractiveOrder, loading, error, empty, requestContract } }, null, 2))
 
   const failed = Object.entries(checks).filter(([, passed]) => !passed)
   if (failed.length) throw new Error(`Failed checks: ${failed.map(([name]) => name).join(", ")}`)
@@ -338,7 +409,13 @@ try {
   else await verifyDiscovery()
 } finally {
   browserSocket?.close()
-  for (const child of processes.reverse()) child.kill("SIGTERM")
+  for (const child of processes.reverse()) {
+    if (process.platform === "win32" && child.pid) {
+      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" })
+    } else {
+      child.kill("SIGTERM")
+    }
+  }
   await new Promise((resolve) => api.close(resolve))
   if (profile) await rm(profile, { recursive: true, force: true }).catch(() => {})
 }
