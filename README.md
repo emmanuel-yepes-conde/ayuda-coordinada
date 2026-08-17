@@ -92,7 +92,29 @@ node apps/api/scripts/seed-municipios.mjs
   (MongoDB Atlas tiene capa gratuita) — el `docker-compose.yml` del repo es solo para desarrollo local.
 - `apps/web`: `pnpm --filter web build` genera sitio estático/SSR desplegable en Vercel/Netlify/Cloudflare Pages (adaptador Astro por defecto es Node; para otros hosts añadir el adaptador correspondiente).
 
-## Roadmap sugerido (para contribuir)
+## Estado actual del frontend y hoja de ruta
 
-- Autenticación básica para editar/borrar centros propios (la colección `usuarios` ya está lista para esto).
-- Notificaciones cuando se abre una necesidad urgente.
+La consulta pública ya está implementada para los recursos principales:
+
+| Módulo | Rutas | Alcance actual |
+|---|---|---|
+| Centros | `/centros` y `/centros/detalle` | Consulta de centros, filtros geográficos y detalle seguro para donantes |
+| Necesidades | `/necesidades` | Consulta de necesidades publicadas con filtros por ubicación, estado y centro |
+| Insumos | `/insumos` | Consulta de insumos publicados por centro y categoría |
+
+Estos módulos de consulta usan el alcance de lectura actual de la API: departamentos, municipios, centros,
+necesidades e insumos mediante solicitudes `GET`. No agregan endpoints ni capacidades de verificación, moderación o
+autenticación.
+
+### Secuencia segura
+
+1. **Validar la API y los datos en vivo**: ejecutar un smoke test con datos representativos y confirmar respuestas,
+   filtros, estados de carga/vacío/error y compatibilidad de los módulos con el contrato actual.
+2. **Implementar autenticación y permisos**: definir quién puede publicar, editar o cambiar estados, usando la colección
+   `usuarios` que hoy está reservada para autenticación futura.
+3. **Exponer los flujos de publicación y estado**: conectar los formularios y acciones a los `POST` y `PATCH` existentes
+   solo después de aplicar autenticación y autorización en el servidor y en la interfaz.
+4. **Agregar notificaciones después**: priorizarlas cuando los flujos autenticados de publicación y estado sean estables.
+
+> **Importante:** los flujos `POST` y `PATCH` no deben exponerse de forma anónima antes de contar con autenticación y
+> permisos. Que un endpoint exista en la API no significa que sea seguro publicarlo para cualquier visitante.
