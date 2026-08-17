@@ -1,8 +1,8 @@
 # Follow-up Roadmap: Public Resource Modules
 
-**Decision:** Keep `feature/frontend-needs` as the implementation branch. Do not merge the resource-module work backward
-into `feature/frontend-design-foundation`. When delivery is approved, merge or open a PR toward `master`; this keeps
-history one-way and leaves the design-foundation branch as a stable base.
+**Decision:** Keep `feature/frontend-needs` as the only active frontend branch. The completed design-foundation history is
+already included in it, so retire `feature/frontend-design-foundation` instead of maintaining two active branches. When
+delivery is approved, merge or open a PR toward `master`.
 
 This is a follow-up planning note. It does not rewrite or replace the historical OpenSpec evidence in `proposal.md`,
 `design.md`, `tasks.md`, `apply-progress.md`, or `verify-report.md`.
@@ -81,9 +81,11 @@ not become a hidden dependency of public reads.
 
 ## Branching and Delivery Recommendation
 
-The verified branch fact is that `feature/frontend-needs` is the current implementation branch at `1ed0e60` and is
-descended from `feature/frontend-design-foundation`; the design-foundation branch is an ancestor of the current work.
+The verified branch fact is that `feature/frontend-needs` is the current implementation branch at `b27ef02` and is
+descended from `feature/frontend-design-foundation`; the design-foundation history is already an ancestor of the current
+work.
 
-Keep the resource-module implementation and its follow-up work on `feature/frontend-needs`. Do not merge it backward into
-`feature/frontend-design-foundation`: that would reverse the branch direction and make the design baseline less stable.
-When the implementation is approved for delivery, merge or open a PR from `feature/frontend-needs` toward `master`.
+Keep the resource-module implementation and its follow-up work on `feature/frontend-needs`. Do not create new work on
+`feature/frontend-design-foundation`; delete that retired local and remote branch after confirming the current branch is
+published. When the implementation is approved for delivery, merge or open a PR from `feature/frontend-needs` toward
+`master`.
