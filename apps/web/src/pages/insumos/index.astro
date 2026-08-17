@@ -1,0 +1,29 @@
+---
+import Base from "../../layouts/Base.astro"
+import InsumosList from "../../components/InsumosList.jsx"
+---
+
+<Base title="Insumos publicados | Ayuda Coordinada" showHeading={false}>
+  <section class="route-page-header" aria-labelledby="supplies-page-title">
+    <div>
+      <h1 id="supplies-page-title">Consultá los insumos de un centro</h1>
+      <p>
+        Elegí un centro para revisar los insumos que publicó y orientar tu ayuda. La información
+        es publicada por cada centro y todavía no ha sido verificada.
+      </p>
+    </div>
+    <div class="route-board" aria-hidden="true">
+      <span>Centro</span>
+      <span>Categoría</span>
+      <span>Insumo</span>
+    </div>
+  </section>
+
+  <section class="insumos-route-section" aria-labelledby="supplies-results-title">
+    <header class="section-intro">
+      <h2 id="supplies-results-title">Insumos publicados</h2>
+      <p>La selección del centro es necesaria para consultar su lista de insumos.</p>
+    </header>
+    <InsumosList client:load />
+  </section>
+</Base>
