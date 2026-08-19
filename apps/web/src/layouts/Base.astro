@@ -44,7 +44,13 @@ const suppliesActive = path.startsWith("/insumos")
           </svg>
           <span>Ayuda Coordinada</span>
         </a>
-        <nav class="links" aria-label="Navegación principal">
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Abrir navegación">
+          <svg class="nav-toggle-icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 5h14M3 10h14M3 15h14" />
+          </svg>
+          <span>Menú</span>
+        </button>
+        <nav id="primary-navigation" class="links" aria-label="Navegación principal">
           <a href="/" data-nav="home" class={isActive("/") ? "active" : ""} aria-current={isActive("/") ? "page" : undefined}>Inicio</a>
           <a href="/centros" data-nav="centers" class={centersActive ? "active" : ""} aria-current={centersActive ? "page" : undefined}>Centros</a>
           <a href="/necesidades" data-nav="needs" class={needsActive ? "active" : ""} aria-current={needsActive ? "page" : undefined}>Necesidades</a>
@@ -72,6 +78,48 @@ const suppliesActive = path.startsWith("/insumos")
       </div>
     </footer>
     <script>
+      const body = document.body
+      const menuButton = document.querySelector(".nav-toggle")
+      const primaryNavigation = document.querySelector("#primary-navigation")
+      const navigationMediaQuery = window.matchMedia("(max-width: 760px)")
+      let navigationOpen = false
+
+      const setNavigationOpen = (open, focusFirst = false) => {
+        navigationOpen = open && navigationMediaQuery.matches
+        if (!(menuButton instanceof HTMLButtonElement) || !(primaryNavigation instanceof HTMLElement)) return
+
+        primaryNavigation.classList.toggle("is-open", navigationOpen)
+        menuButton.setAttribute("aria-expanded", String(navigationOpen))
+        menuButton.setAttribute("aria-label", navigationOpen ? "Cerrar navegación" : "Abrir navegación")
+
+        if (navigationOpen && focusFirst) {
+          const firstLink = primaryNavigation.querySelector("a")
+          if (firstLink instanceof HTMLAnchorElement) firstLink.focus()
+        }
+      }
+
+      body.classList.add("nav-enhanced")
+
+      if (menuButton instanceof HTMLButtonElement && primaryNavigation instanceof HTMLElement) {
+        const closeNavigation = (returnFocus = false) => {
+          setNavigationOpen(false)
+          if (returnFocus) menuButton.focus()
+        }
+
+        menuButton.addEventListener("click", () => {
+          setNavigationOpen(!navigationOpen, !navigationOpen)
+        })
+        primaryNavigation.addEventListener("click", (event) => {
+          if (event.target instanceof Element && event.target.closest("a")) closeNavigation()
+        })
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && navigationOpen) closeNavigation(true)
+        })
+        const resetNavigation = () => closeNavigation()
+        navigationMediaQuery.addEventListener("change", resetNavigation)
+        setNavigationOpen(false)
+      }
+
       const updateActiveNavigation = () => {
         const home = document.querySelector('[data-nav="home"]')
         const centers = document.querySelector('[data-nav="centers"]')
