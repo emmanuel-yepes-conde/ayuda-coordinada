@@ -1,234 +1,260 @@
-import { useEffect, useState } from "react"
-import { getCentro, getInsumos, createInsumo } from "../lib/api.js"
-import { osmLinkUrl } from "../lib/geocode.js"
+import { useEffect, useRef, useState } from "react"
+import { getCentro } from "../lib/api.js"
 
-const CATEGORIAS = [
-  { valor: "alimentos", etiqueta: "Alimentos", emoji: "🥫" },
-  { valor: "medicamentos", etiqueta: "Medicamentos", emoji: "💊" },
-  { valor: "ropa", etiqueta: "Ropa", emoji: "👕" },
-  { valor: "otros", etiqueta: "Otros", emoji: "🧰" },
-]
+function CenterImage({ name, src }) {
+  const [failed, setFailed] = useState(false)
 
-const TIPOS_POR_CATEGORIA = {
-  alimentos: ["libras", "kilos", "arrobas", "botellas", "pacas", "cajas"],
-  medicamentos: ["cajas", "frascos", "rollos", "unidades"],
-  ropa: ["bultos", "cajas", "unidades"],
-  otros: ["unidades"],
-}
+  if (!src) return null
 
-const formInicial = { categoria: "alimentos", nombre: "", tipo: TIPOS_POR_CATEGORIA.alimentos[0], cantidad: "" }
-
-export default function CentroDetalle() {
-  const [centroId, setCentroId] = useState(null)
-  const [centro, setCentro] = useState(null)
-  const [insumos, setInsumos] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("id")
-    if (!id) {
-      setLoading(false)
-      setError("Falta el id del centro en la URL.")
-      return
-    }
-    setCentroId(id)
-  }, [])
-
-  const [categoriaSeleccionada, setCategoriaSeleccionada] = useState(null)
-  const [mostrarForm, setMostrarForm] = useState(false)
-  const [form, setForm] = useState(formInicial)
-  const [status, setStatus] = useState(null)
-
-  function cargarInsumos() {
-    return getInsumos(centroId).then(setInsumos)
+  if (failed) {
+    return <div className="detail-image-fallback">Imagen no disponible</div>
   }
-
-  useEffect(() => {
-    if (!centroId) return
-    setLoading(true)
-    Promise.all([getCentro(centroId).then(setCentro), cargarInsumos()])
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false))
-  }, [centroId])
-
-  function update(field) {
-    return (e) => setForm((f) => ({ ...f, [field]: e.target.value }))
-  }
-
-  function onCategoriaChange(e) {
-    const categoria = e.target.value
-    setForm((f) => ({ ...f, categoria, tipo: TIPOS_POR_CATEGORIA[categoria][0] }))
-  }
-
-  async function onSubmit(e) {
-    e.preventDefault()
-    setStatus("enviando")
-    try {
-      await createInsumo({ centro_id: centroId, ...form })
-      await cargarInsumos()
-      setForm(formInicial)
-      setStatus("ok")
-      setMostrarForm(false)
-    } catch (err) {
-      setStatus(err.message)
-    }
-  }
-
-  if (loading) return <div className="skeleton" style={{ height: "8rem" }} />
-  if (error) return <div className="alert error">{error}</div>
-  if (!centro) return null
-
-  const porCategoria = CATEGORIAS.map((c) => {
-    const items = insumos.filter((i) => i.categoria === c.valor)
-    const porTipo = TIPOS_POR_CATEGORIA[c.valor]
-      .map((tipo) => ({
-        tipo,
-        cantidad: items.filter((i) => i.tipo === tipo).reduce((acc, i) => acc + Number(i.cantidad), 0),
-      }))
-      .filter((u) => u.cantidad > 0)
-    return { ...c, porTipo, registros: items.length }
-  })
-
-  const filas = categoriaSeleccionada
-    ? Object.values(
-        insumos
-          .filter((i) => i.categoria === categoriaSeleccionada)
-          .reduce((acc, i) => {
-            const clave = `${i.nombre}__${i.tipo}`
-            if (!acc[clave]) acc[clave] = { nombre: i.nombre, tipo: i.tipo, cantidad: 0 }
-            acc[clave].cantidad += Number(i.cantidad)
-            return acc
-          }, {})
-      ).sort((a, b) => a.nombre.localeCompare(b.nombre))
-    : []
 
   return (
-    <div>
-      <div className="card">
-        {centro.imagen_url && (
-          <img
-            src={centro.imagen_url}
-            alt={centro.nombre}
-            style={{ width: "100%", maxHeight: "260px", objectFit: "cover", borderRadius: "8px", marginBottom: "0.8rem" }}
-            onError={(e) => { e.target.style.display = "none" }}
-          />
-        )}
-        <div className="item" style={{ fontSize: "1.2rem", fontWeight: 700 }}>{centro.nombre}</div>
-        <div className="meta">
-          {centro.municipio}, {centro.departamento}
-          {centro.contacto ? ` · ${centro.contacto}` : ""}
-          {centro.telefono ? ` · ${centro.telefono}` : ""}
+    <img
+      className="detail-image"
+      src={src}
+      alt={`Imagen de ${name}`}
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
+function UnverifiedNotice() {
+  return (
+    <div className="detail-trust-note">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3 21 19H3L12 3Z" />
+        <path d="M12 9v4m0 3h.01" />
+      </svg>
+      <div>
+        <strong>Centro no verificado</strong>
+        <p>Este centro publica su propia información y todavía no ha sido verificado por Ayuda Coordinada.</p>
+      </div>
+    </div>
+  )
+}
+
+function getReturnHref(route) {
+  const params = new URLSearchParams()
+  if (route.departamento) params.set("departamento", route.departamento)
+  if (route.municipio) params.set("municipio", route.municipio)
+  const query = params.toString()
+
+  if (route.origen === "inicio") return `/${query ? `?${query}` : ""}#centros`
+  return `/centros${query ? `?${query}` : ""}`
+}
+
+function DiscoveryReturn({ route }) {
+  return (
+    <a className="detail-return" href={getReturnHref(route)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m15 18-6-6 6-6" />
+        <path d="M9 12h10" />
+      </svg>
+      Volver a centros
+    </a>
+  )
+}
+
+export default function CentroDetalle() {
+  const [request, setRequest] = useState({ status: "loading", center: null, error: "" })
+  const [contactVisible, setContactVisible] = useState(false)
+  const [route, setRoute] = useState({ id: "", departamento: "", municipio: "", origen: "" })
+  const [retry, setRetry] = useState(0)
+  const contactRef = useRef(null)
+  const revealButtonRef = useRef(null)
+  const contactWasRevealedRef = useRef(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get("id") || ""
+    const nextRoute = {
+      id,
+      departamento: params.get("departamento") || "",
+      municipio: params.get("municipio") || "",
+      origen: params.get("origen") || "",
+    }
+    let ignore = false
+    setRoute(nextRoute)
+
+    if (!id) {
+      setRequest({
+        status: "error",
+        center: null,
+        error: "Falta el identificador del centro en la dirección.",
+      })
+      return () => {
+        ignore = true
+      }
+    }
+
+    setRequest({ status: "loading", center: null, error: "" })
+    getCentro(id)
+      .then((center) => {
+        if (ignore) return
+        setRequest({ status: "success", center, error: "" })
+      })
+      .catch((error) => {
+        if (ignore) return
+        let message = "No pudimos cargar la información de este centro. Volvé a intentar."
+        if (error.status === 404) {
+          message = "No encontramos este centro. Puede haber sido retirado o la dirección ya no estar vigente."
+        } else if (error.status >= 500) {
+          message = "El servicio de centros no está disponible en este momento. Podés reintentar sin perder tu recorrido."
+        } else if (!error.status) {
+          message = "No pudimos conectarnos con el servicio de centros. Revisá tu conexión y volvé a intentar."
+        }
+        setRequest({
+          status: "error",
+          center: null,
+          error: message,
+        })
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [retry])
+
+  useEffect(() => {
+    if (contactVisible) {
+      contactWasRevealedRef.current = true
+      contactRef.current?.focus()
+    } else if (contactWasRevealedRef.current) {
+      revealButtonRef.current?.focus()
+    }
+  }, [contactVisible])
+
+  function toggleContact() {
+    if (contactVisible) {
+      setContactVisible(false)
+      return
+    }
+    setContactVisible(true)
+  }
+
+  if (request.status === "loading") {
+    return (
+      <div className="detail-shell" aria-live="polite" aria-busy="true">
+        <DiscoveryReturn route={route} />
+        <div className="detail-state" role="status">
+          <p>Cargando información del centro…</p>
+          <div className="detail-skeleton" aria-hidden="true"><span /><span /><span /></div>
         </div>
-        {centro.dias_envio && <div className="meta">Envíos: {centro.dias_envio}</div>}
-        {centro.destino && <div className="meta">Destino de la ayuda: {centro.destino}</div>}
-        {centro.latitud && centro.longitud && (
-          <div className="meta">
-            <a href={osmLinkUrl(centro.latitud, centro.longitud)} target="_blank" rel="noreferrer">Ver ubicación en el mapa</a>
-          </div>
-        )}
       </div>
+    )
+  }
 
-      <div className="section-header">
-        <h2>Insumos disponibles</h2>
-        <button type="button" onClick={() => setMostrarForm((v) => !v)}>
-          {mostrarForm ? "Cancelar" : "+ Registrar insumo"}
-        </button>
-      </div>
-
-      {mostrarForm && (
-        <form className="card" onSubmit={onSubmit} style={{ marginBottom: "1rem" }}>
-          <div className="grid-2">
-            <div className="field">
-              <label>Categoría *</label>
-              <select required value={form.categoria} onChange={onCategoriaChange}>
-                {CATEGORIAS.map((c) => (
-                  <option key={c.valor} value={c.valor}>{c.emoji} {c.etiqueta}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label>Nombre *</label>
-              <input required value={form.nombre} onChange={update("nombre")} placeholder="Ej: Arroz, Acetaminofén, Chaquetas" />
-            </div>
-          </div>
-
-          <div className="grid-2">
-            <div className="field">
-              <label>Cantidad *</label>
-              <input required type="number" min="0" value={form.cantidad} onChange={update("cantidad")} placeholder="Ej: 50" />
-            </div>
-            <div className="field">
-              <label>Medida *</label>
-              <select required value={form.tipo} onChange={update("tipo")}>
-                {TIPOS_POR_CATEGORIA[form.categoria].map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <button type="submit" disabled={status === "enviando"}>
-            {status === "enviando" ? "Registrando…" : "Registrar insumo"}
-          </button>
-
-          {status && status !== "ok" && status !== "enviando" && (
-            <div className="alert error" style={{ marginTop: "1rem" }}>{status}</div>
-          )}
-        </form>
-      )}
-
-      <div className="insumos-grid">
-        {porCategoria.map((c) => (
-          <button
-            type="button"
-            key={c.valor}
-            className={`insumo-card${categoriaSeleccionada === c.valor ? " seleccionado" : ""}`}
-            onClick={() => setCategoriaSeleccionada((actual) => (actual === c.valor ? null : c.valor))}
-          >
-            <div className="tipo-nombre">{c.emoji} {c.etiqueta}</div>
-            {c.porTipo.length > 0 ? (
-              c.porTipo.map((u) => (
-                <div className="cantidad" key={u.tipo}>{u.cantidad} <span>{u.tipo}</span></div>
-              ))
-            ) : (
-              <div className="cantidad">0</div>
+  if (request.status === "error") {
+    const canRetry = Boolean(route.id)
+    return (
+      <div className="detail-shell">
+        <DiscoveryReturn route={route} />
+        <ol className="route-progress detail-route" aria-label="Ruta de búsqueda actual">
+          <li className={route.departamento ? "active" : ""}><span>Departamento</span><strong>{route.departamento || "Origen"}</strong></li>
+          <li className={route.municipio ? "active" : ""}><span>Municipio</span><strong>{route.municipio || "Ubicación"}</strong></li>
+          <li className="active"><span>Centro</span><strong>No disponible</strong></li>
+        </ol>
+        <div className="detail-state alert error" role="alert">
+          <strong>No pudimos mostrar este centro.</strong>
+          <p>{request.error}</p>
+          <div className="detail-recovery-actions">
+            {canRetry && (
+              <button type="button" onClick={() => setRetry((value) => value + 1)}>
+                Reintentar este centro
+              </button>
             )}
-            <div className="registros">{c.registros} registro{c.registros === 1 ? "" : "s"}</div>
-          </button>
-        ))}
+            <a className="button-link secondary" href={getReturnHref(route)}>Buscar otro centro</a>
+          </div>
+        </div>
       </div>
+    )
+  }
 
-      {categoriaSeleccionada && (
-        <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-          {filas.length > 0 ? (
-            <table className="insumos-table">
-              <thead>
-                <tr>
-                  <th>Insumo</th>
-                  <th>Medida</th>
-                  <th>Cantidad</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filas.map((f) => (
-                  <tr key={`${f.nombre}__${f.tipo}`}>
-                    <td>{f.nombre}</td>
-                    <td>{f.tipo}</td>
-                    <td>{f.cantidad}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <div className="empty">Sin insumos registrados en esta categoría.</div>
+  const center = request.center
+  const approximateLocation = [center.municipio, center.departamento].filter(Boolean).join(", ")
+  const hasContact = Boolean(center.contacto || center.telefono)
+
+  return (
+    <div className="detail-shell" aria-live="polite" aria-busy="false">
+      <DiscoveryReturn route={route} />
+      <ol className="route-progress detail-route" aria-label="Ruta de búsqueda actual">
+        <li className="active"><span>Departamento</span><strong>{center.departamento || route.departamento || "Origen"}</strong></li>
+        <li className="active"><span>Municipio</span><strong>{center.municipio || route.municipio || "Ubicación"}</strong></li>
+        <li className="active"><span>Centro</span><strong>{center.nombre || "Detalle"}</strong></li>
+      </ol>
+      <article className="center-detail">
+        <div className="detail-main">
+          <header className="detail-heading">
+            <p className="center-location">{approximateLocation || "Ubicación aproximada no disponible"}</p>
+            <h1>{center.nombre || "Centro sin nombre"}</h1>
+          </header>
+
+          <UnverifiedNotice />
+          <CenterImage name={center.nombre || "centro"} src={center.imagen_url} />
+
+          {(center.dias_envio || center.destino) && (
+            <dl className="detail-facts">
+              {center.dias_envio && (
+                <div>
+                  <dt>Recepción informada</dt>
+                  <dd>{center.dias_envio}</dd>
+                </div>
+              )}
+              {center.destino && (
+                <div>
+                  <dt>Destino informado</dt>
+                  <dd>{center.destino}</dd>
+                </div>
+              )}
+            </dl>
           )}
         </div>
-      )}
 
-      {insumos.length === 0 && !mostrarForm && (
-        <div className="empty">Aún no hay insumos registrados en este centro.</div>
-      )}
+        <aside className="contact-panel" aria-labelledby="contact-heading">
+          <div>
+            <h2 id="contact-heading">Información de contacto</h2>
+            <p>Revelá los datos solo si querés coordinar directamente con el centro.</p>
+          </div>
+
+          {hasContact ? (
+            <>
+              <button
+                ref={revealButtonRef}
+                type="button"
+                className={contactVisible ? "secondary-button contact-toggle" : "contact-toggle"}
+                aria-expanded={contactVisible}
+                aria-controls="contact-details"
+                onClick={toggleContact}
+              >
+                {contactVisible ? "Ocultar contacto" : "Mostrar contacto"}
+              </button>
+
+              {contactVisible && (
+                <div
+                  ref={contactRef}
+                  id="contact-details"
+                  className="contact-details"
+                  tabIndex="-1"
+                >
+                  {center.contacto && (
+                    <p><span>Persona de contacto</span><strong>{center.contacto}</strong></p>
+                  )}
+                  {center.telefono && (
+                    <p><span>Teléfono</span><strong>{center.telefono}</strong></p>
+                  )}
+                  <p className="contact-boundary">Mostrar contacto solo cambia lo visible en esta pantalla. No es un control de acceso.</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="contact-unavailable" role="status">Este centro no publicó datos de contacto.</p>
+          )}
+
+          <p className="contact-guidance">La información es provista por el centro. Verificá los datos antes de coordinar.</p>
+        </aside>
+      </article>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useId, useMemo, useRef, useState } from "react"
 
 // Compara ignorando mayúsculas y tildes, para que "Med" encuentre "Medellín".
 function normalizar(s) {
@@ -12,10 +12,15 @@ export default function Autocomplete({
   placeholder,
   disabled,
   required,
+  id,
+  "aria-describedby": ariaDescribedBy,
 }) {
   const [abierto, setAbierto] = useState(false)
   const [activo, setActivo] = useState(0)
   const ref = useRef(null)
+  const generatedId = useId()
+  const inputId = id || `autocomplete-${generatedId.replace(/:/g, "")}`
+  const listboxId = `${inputId}-listbox`
 
   const coincidencias = useMemo(() => {
     if (!options.length) return []
@@ -25,6 +30,15 @@ export default function Autocomplete({
   }, [value, options])
 
   const activoEnRango = Math.min(activo, Math.max(coincidencias.length - 1, 0))
+
+  function optionId(opcion, index) {
+    const slug = normalizar(String(opcion)).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+    return `${listboxId}-option-${index}-${slug || "valor"}`
+  }
+
+  const activoId = abierto && coincidencias.length
+    ? optionId(coincidencias[activoEnRango], activoEnRango)
+    : undefined
 
   function seleccionar(opcion) {
     onChange(opcion)
@@ -63,6 +77,13 @@ export default function Autocomplete({
   return (
     <div className="autocomplete" ref={ref}>
       <input
+        id={inputId}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={abierto && !disabled}
+        aria-controls={listboxId}
+        aria-activedescendant={activoId}
+        aria-describedby={ariaDescribedBy}
         value={value}
         onChange={(e) => {
           onChange(e.target.value)
@@ -80,11 +101,14 @@ export default function Autocomplete({
       />
 
       {abierto && !disabled && coincidencias.length > 0 && (
-        <ul className="autocomplete-menu">
+        <ul id={listboxId} className="autocomplete-menu" role="listbox">
           {coincidencias.map((o, i) => (
-            <li key={o}>
+            <li key={`${o}-${i}`} role="presentation">
               <button
                 type="button"
+                id={optionId(o, i)}
+                role="option"
+                aria-selected={o === value}
                 className={i === activoEnRango ? "activo" : ""}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActivo(i)}
@@ -98,8 +122,8 @@ export default function Autocomplete({
       )}
 
       {abierto && !disabled && coincidencias.length === 0 && (
-        <ul className="autocomplete-menu">
-          <li className="sin-resultados">Sin resultados</li>
+        <ul id={listboxId} className="autocomplete-menu" role="listbox">
+          <li className="sin-resultados" role="presentation"><span role="status">Sin resultados</span></li>
         </ul>
       )}
     </div>

@@ -3,8 +3,66 @@ import Base from "../layouts/Base.astro"
 import CentrosList from "../components/CentrosList.jsx"
 ---
 <Base
-  title="Centros de acopio"
-  subtitle="Filtra por departamento y ciudad para encontrar centros de acopio en Colombia."
+  title="Ayuda Coordinada | Encontrá dónde donar"
+  showHeading={false}
 >
-  <CentrosList client:load />
+  <section class="landing-hero" aria-labelledby="landing-title">
+    <div class="landing-hero__content">
+      <h1 id="landing-title">Encontrá centros comunitarios en tu ruta</h1>
+      <p>
+        Explorá centros de acopio por departamento y municipio. Revisá la información
+        publicada por cada comunidad antes de coordinar.
+      </p>
+      <div class="landing-actions">
+        <a class="button-link primary" href="/centros">Buscar centros</a>
+        <a class="button-link secondary" href="#como-funciona">Cómo funciona</a>
+      </div>
+    </div>
+
+    <div class="route-board" aria-hidden="true">
+      <span>Departamento</span>
+      <span>Municipio</span>
+      <span>Centro</span>
+    </div>
+  </section>
+
+  <aside class="trust-note" aria-label="Aviso sobre la información de los centros">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3 21 7v5c0 5.1-3.4 8-9 10-5.6-2-9-4.9-9-10V7l9-4Z" />
+      <path d="M12 8v5m0 3h.01" />
+    </svg>
+    <p>
+      <strong>Centros no verificados.</strong> La información es comunitaria. Confirmá los
+      datos con el centro antes de entregar una donación.
+    </p>
+  </aside>
+
+  <section id="centros" class="landing-section discovery-foundation" aria-labelledby="centros-title">
+    <header class="section-intro">
+      <h2 id="centros-title">Centros por ubicación</h2>
+      <p>Filtrá por departamento y municipio, la ubicación aproximada disponible en el servicio.</p>
+    </header>
+    <CentrosList client:visible />
+  </section>
+
+  <section id="como-funciona" class="landing-section how-it-works" aria-labelledby="how-title">
+    <header class="section-intro">
+      <h2 id="how-title">Cómo coordinar tu ayuda</h2>
+      <p>Un recorrido corto para decidir con información clara.</p>
+    </header>
+    <ol class="journey-steps">
+      <li>
+        <strong>Elegí una ubicación</strong>
+        <span>Seleccioná departamento y municipio para acotar los centros.</span>
+      </li>
+      <li>
+        <strong>Revisá el centro</strong>
+        <span>Leé sus datos disponibles y recordá que todavía no está verificado.</span>
+      </li>
+      <li>
+        <strong>Decidí si contactar</strong>
+        <span>En el detalle, revelá el contacto de forma explícita antes de coordinar.</span>
+      </li>
+    </ol>
+  </section>
 </Base>

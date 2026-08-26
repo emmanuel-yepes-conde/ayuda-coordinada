@@ -9,68 +9,91 @@ const ZOOM_PUNTO = 16
 
 // El mapa se muestra siempre. Al elegir departamento y municipio se centra
 // sobre esa zona; luego basta con tocar el mapa o "Estoy aquí" para fijar el
-// punto exacto, que se guarda como coordenadas (latitud/longitud).
+// punto exacto, o usar el centro geocodificado como ubicación aproximada.
 export default function MapaUbicacion({ punto, onPuntoChange, departamento, municipio }) {
   const [listo, setListo] = useState(false)
   const [error, setError] = useState(null)
+  const [geocodingError, setGeocodingError] = useState(null)
   const [lugarCentro, setLugarCentro] = useState(null)
 
   const mapaRef = useRef(null)
   const mapaInstanciaRef = useRef(null)
   const marcadorRef = useRef(null)
   const LRef = useRef(null)
+  const resizeObserverRef = useRef(null)
+  const frameRef = useRef(null)
 
   const puntoRef = useRef(punto)
   puntoRef.current = punto
   const lugarCentroRef = useRef(lugarCentro)
   lugarCentroRef.current = lugarCentro
 
+  function limpiarMapa() {
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current)
+      frameRef.current = null
+    }
+    resizeObserverRef.current?.disconnect()
+    resizeObserverRef.current = null
+    if (mapaInstanciaRef.current) {
+      mapaInstanciaRef.current.remove()
+      mapaInstanciaRef.current = null
+      marcadorRef.current = null
+    }
+    LRef.current = null
+  }
+
   useEffect(() => {
     let cancelado = false
 
-    import("leaflet").then((L) => {
-      if (cancelado || !mapaRef.current) return
-      LRef.current = L
+    import("leaflet")
+      .then((L) => {
+        if (cancelado || !mapaRef.current) return
+        LRef.current = L
 
-      const inicial = puntoRef.current || lugarCentroRef.current || CENTRO_COLOMBIA
-      const zoom = puntoRef.current
-        ? ZOOM_PUNTO
-        : lugarCentroRef.current
-          ? ZOOM_MUNICIPIO
-          : ZOOM_PAIS
+        const inicial = puntoRef.current || lugarCentroRef.current || CENTRO_COLOMBIA
+        const zoom = puntoRef.current
+          ? ZOOM_PUNTO
+          : lugarCentroRef.current
+            ? ZOOM_MUNICIPIO
+            : ZOOM_PAIS
 
-      const mapa = L.map(mapaRef.current).setView([inicial.lat, inicial.lon], zoom)
-      mapaInstanciaRef.current = mapa
+        const mapa = L.map(mapaRef.current).setView([inicial.lat, inicial.lon], zoom)
+        mapaInstanciaRef.current = mapa
 
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "© OpenStreetMap",
-        maxZoom: 19,
-      }).addTo(mapa)
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap",
+          maxZoom: 19,
+        }).addTo(mapa)
 
-      mapa.on("click", (e) => {
-        onPuntoChange({ lat: e.latlng.lat, lon: e.latlng.lng, label: "Punto señalado en el mapa" })
+        mapa.on("click", (e) => {
+          onPuntoChange({ lat: e.latlng.lat, lon: e.latlng.lng, label: "Punto señalado en el mapa" })
+        })
+
+        // El contenedor puede no tener su tamaño final en el primer render
+        // (fuentes cargando, layout de la tarjeta asentándose); sin este
+        // recalculo el mapa queda con tiles a medio cargar o en blanco.
+        frameRef.current = requestAnimationFrame(() => {
+          frameRef.current = null
+          if (!cancelado) mapa.invalidateSize()
+        })
+
+        const resizeObserver = new ResizeObserver(() => mapa.invalidateSize())
+        resizeObserver.observe(mapaRef.current)
+        resizeObserverRef.current = resizeObserver
+
+        setListo(true)
       })
-
-      // El contenedor puede no tener su tamaño final en el primer render
-      // (fuentes cargando, layout de la tarjeta asentándose); sin este
-      // recalculo el mapa queda con tiles a medio cargar o en blanco.
-      requestAnimationFrame(() => mapa.invalidateSize())
-
-      const resizeObserver = new ResizeObserver(() => mapa.invalidateSize())
-      resizeObserver.observe(mapaRef.current)
-      mapaInstanciaRef.current._resizeObserver = resizeObserver
-
-      setListo(true)
-    })
+      .catch(() => {
+        if (cancelado) return
+        limpiarMapa()
+        setListo(false)
+        setError("No pudimos cargar el mapa. Puedes volver a intentarlo o señalar la ubicación cuando esté disponible.")
+      })
 
     return () => {
       cancelado = true
-      if (mapaInstanciaRef.current) {
-        mapaInstanciaRef.current._resizeObserver?.disconnect()
-        mapaInstanciaRef.current.remove()
-        mapaInstanciaRef.current = null
-        marcadorRef.current = null
-      }
+      limpiarMapa()
     }
   }, [])
 
@@ -111,19 +134,29 @@ export default function MapaUbicacion({ punto, onPuntoChange, departamento, muni
 
     if (!lugar) {
       setLugarCentro(null)
+      setGeocodingError(null)
       return
     }
 
+    const controller = new AbortController()
     let cancelado = false
-    buscarLugar(lugar)
+    setLugarCentro(null)
+    setGeocodingError(null)
+    buscarLugar(lugar, controller.signal)
       .then((res) => {
         if (cancelado) return
         setLugarCentro(res)
+        if (!res) setGeocodingError("No pudimos ubicar automáticamente esta zona. Puedes señalar el punto en el mapa.")
       })
-      .catch(() => {})
+      .catch((requestError) => {
+        if (cancelado || requestError?.name === "AbortError") return
+        setLugarCentro(null)
+        setGeocodingError("No pudimos ubicar automáticamente esta zona. Puedes señalar el punto en el mapa.")
+      })
 
     return () => {
       cancelado = true
+      controller.abort()
     }
   }, [departamento, municipio])
 
@@ -135,6 +168,7 @@ export default function MapaUbicacion({ punto, onPuntoChange, departamento, muni
 
   function estoyAqui() {
     setError(null)
+    setGeocodingError(null)
     if (!navigator.geolocation) {
       setError("Tu navegador no soporta geolocalización.")
       return
@@ -152,10 +186,25 @@ export default function MapaUbicacion({ punto, onPuntoChange, departamento, muni
     )
   }
 
+  function usarUbicacionAproximada() {
+    if (!lugarCentro) return
+    setError(null)
+    setGeocodingError(null)
+    onPuntoChange({
+      lat: lugarCentro.lat,
+      lon: lugarCentro.lon,
+      label: `Ubicación aproximada: ${lugarCentro.label || [municipio, departamento].filter(Boolean).join(", ")}`,
+    })
+  }
+
   function quitarUbicacion() {
     onPuntoChange(null)
     setError(null)
+    setGeocodingError(null)
   }
+
+  const visibleError = error || geocodingError
+  const puntoEsAproximado = typeof punto?.label === "string" && punto.label.startsWith("Ubicación aproximada")
 
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
@@ -163,7 +212,7 @@ export default function MapaUbicacion({ punto, onPuntoChange, departamento, muni
         Ubicación en el mapa
         {punto && (
           <span style={{ fontWeight: 400, fontFamily: "monospace" }}>
-            : {punto.lat.toFixed(6)}, {punto.lon.toFixed(6)}
+            : {punto.label || "Punto señalado en el mapa"} ({punto.lat.toFixed(6)}, {punto.lon.toFixed(6)})
           </span>
         )}
       </div>
@@ -176,17 +225,33 @@ export default function MapaUbicacion({ punto, onPuntoChange, departamento, muni
       <div style={{ marginTop: "0.6rem", flex: "1 1 auto", minHeight: 0 }}>
         <div
           ref={mapaRef}
+          role="region"
+          aria-label="Mapa para señalar la ubicación del centro"
           style={{ height: "100%", minHeight: "200px", borderRadius: "8px", border: "1px solid var(--border)", background: "#ddd" }}
         />
       </div>
 
       <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", justifyContent: "center", marginTop: "0.6rem", flex: "0 0 auto" }}>
         <button type="button" onClick={estoyAqui}>📍 Estoy aquí</button>
+        {lugarCentro && (
+          <button
+            type="button"
+            onClick={usarUbicacionAproximada}
+            aria-label={`Usar ubicación aproximada de ${lugarCentro.label || [municipio, departamento].filter(Boolean).join(", ")}`}
+          >
+            Usar ubicación aproximada
+          </button>
+        )}
       </div>
 
-      <p className="hint">Toca el mapa (o arrastra el pin) para señalar el punto exacto.</p>
+      {!listo && !visibleError && <p className="hint" role="status">Cargando mapa…</p>}
+      <p className="hint">
+        {puntoEsAproximado
+          ? "La ubicación seleccionada es aproximada y usa el centro de la zona; no representa el punto exacto."
+          : "Toca el mapa (o arrastra el pin) para señalar el punto exacto."}
+      </p>
 
-      {error && <p className="hint" style={{ color: "var(--danger)" }}>{error}</p>}
+      {visibleError && <p className="hint" role="alert" style={{ color: "var(--danger)" }}>{visibleError}</p>}
 
       {punto && (
         <p className="hint">

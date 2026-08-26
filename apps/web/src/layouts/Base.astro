@@ -1,30 +1,150 @@
 ---
 import "../styles/global.css"
 
-const { title = "Ayuda Coordinada", subtitle, fullHeight = false } = Astro.props
+const {
+  title = "Ayuda Coordinada",
+  subtitle,
+  fullHeight = false,
+  showHeading = true,
+} = Astro.props
 const path = Astro.url.pathname
 const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
+const centersActive = path.startsWith("/centros")
+const needsActive = path === "/necesidades"
+const suppliesActive = path.startsWith("/insumos")
 ---
 <!doctype html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Encontrá centros de acopio comunitarios por departamento y municipio en Colombia."
+    />
+    <meta name="theme-color" content="#0d0c0c" />
     <title>{title}</title>
   </head>
   <body class={fullHeight ? "full-height" : ""}>
+    <!--
+      THESIS: A community route board makes geography and trust the journey; it refuses generic dashboard chrome.
+      OWN-WORLD: Kanagawa Dragon charcoal layers, moss actions, warm route lines, and quiet 8px controls.
+      STORY: Donors understand the limits, choose a geography, inspect an unverified center, and reveal contact deliberately.
+      FIRST VIEWPORT: A donor thesis and primary action lead; the department-to-center route sits beside them at wide widths.
+      FORM: Approved canonical Stitch landing, seed stitch-7746496471aa44359d9b0df85b928537.
+      FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+    -->
+    <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
     <header class="site">
       <div class="inner">
-        <a class="brand" href="/">🤝 Ayuda Coordinada</a>
-        <nav class="links">
-          <a href="/centros/nuevo" class={isActive("/centros") ? "active" : ""}>Registrar centro</a>
+        <a class="brand" href="/" aria-label="Ayuda Coordinada, inicio">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 27C9.5 23.3 5 19.5 5 13.5A6.5 6.5 0 0 1 16 8.8a6.5 6.5 0 0 1 11 4.7c0 6-4.5 9.8-11 13.5Z" />
+            <path d="M10 16h12M16 10v12" />
+          </svg>
+          <span>Ayuda Coordinada</span>
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Abrir navegación">
+          <svg class="nav-toggle-icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 5h14M3 10h14M3 15h14" />
+          </svg>
+          <span>Menú</span>
+        </button>
+        <nav id="primary-navigation" class="links" aria-label="Navegación principal">
+          <a href="/" data-nav="home" class={isActive("/") ? "active" : ""} aria-current={isActive("/") ? "page" : undefined}>Inicio</a>
+          <a href="/centros" data-nav="centers" class={centersActive ? "active" : ""} aria-current={centersActive ? "page" : undefined}>Centros</a>
+          <a href="/necesidades" data-nav="needs" class={needsActive ? "active" : ""} aria-current={needsActive ? "page" : undefined}>Necesidades</a>
+          <a href="/insumos" data-nav="supplies" class={suppliesActive ? "active" : ""} aria-current={suppliesActive ? "page" : undefined}>Insumos</a>
+          <a href="/#como-funciona">Cómo funciona</a>
         </nav>
       </div>
     </header>
-    <main class={fullHeight ? "page page-split" : "page"}>
-      <h1>{title}</h1>
-      {subtitle && <p class="subtitle">{subtitle}</p>}
+    <main id="main-content" class={fullHeight ? "page page-split" : "page"} tabindex="-1">
+      {showHeading && (
+        <header class="page-heading">
+          <h1>{title}</h1>
+          {subtitle && <p class="subtitle">{subtitle}</p>}
+        </header>
+      )}
       <slot />
     </main>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div>
+          <strong>Ayuda Coordinada</strong>
+          <p>La información es publicada por cada centro y todavía no ha sido verificada.</p>
+        </div>
+        <a href="/centros">Explorar centros</a>
+      </div>
+    </footer>
+    <script>
+      const body = document.body
+      const menuButton = document.querySelector(".nav-toggle")
+      const primaryNavigation = document.querySelector("#primary-navigation")
+      const navigationMediaQuery = window.matchMedia("(max-width: 760px)")
+      let navigationOpen = false
+
+      const setNavigationOpen = (open, focusFirst = false) => {
+        navigationOpen = open && navigationMediaQuery.matches
+        if (!(menuButton instanceof HTMLButtonElement) || !(primaryNavigation instanceof HTMLElement)) return
+
+        primaryNavigation.classList.toggle("is-open", navigationOpen)
+        menuButton.setAttribute("aria-expanded", String(navigationOpen))
+        menuButton.setAttribute("aria-label", navigationOpen ? "Cerrar navegación" : "Abrir navegación")
+
+        if (navigationOpen && focusFirst) {
+          const firstLink = primaryNavigation.querySelector("a")
+          if (firstLink instanceof HTMLAnchorElement) firstLink.focus()
+        }
+      }
+
+      body.classList.add("nav-enhanced")
+
+      if (menuButton instanceof HTMLButtonElement && primaryNavigation instanceof HTMLElement) {
+        const closeNavigation = (returnFocus = false) => {
+          setNavigationOpen(false)
+          if (returnFocus) menuButton.focus()
+        }
+
+        menuButton.addEventListener("click", () => {
+          setNavigationOpen(!navigationOpen, !navigationOpen)
+        })
+        primaryNavigation.addEventListener("click", (event) => {
+          if (event.target instanceof Element && event.target.closest("a")) closeNavigation()
+        })
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && navigationOpen) closeNavigation(true)
+        })
+        const resetNavigation = () => closeNavigation()
+        navigationMediaQuery.addEventListener("change", resetNavigation)
+        setNavigationOpen(false)
+      }
+
+      const updateActiveNavigation = () => {
+        const home = document.querySelector('[data-nav="home"]')
+        const centers = document.querySelector('[data-nav="centers"]')
+        const needs = document.querySelector('[data-nav="needs"]')
+        const supplies = document.querySelector('[data-nav="supplies"]')
+        const discoveryOnHome = window.location.pathname === "/" && window.location.hash === "#centros"
+
+        if (!(home instanceof HTMLAnchorElement) || !(centers instanceof HTMLAnchorElement) || !(needs instanceof HTMLAnchorElement) || !(supplies instanceof HTMLAnchorElement)) return
+
+        home.classList.toggle("active", window.location.pathname === "/" && !discoveryOnHome)
+        centers.classList.toggle("active", window.location.pathname.startsWith("/centros") || discoveryOnHome)
+        needs.classList.toggle("active", window.location.pathname === "/necesidades")
+        supplies.classList.toggle("active", window.location.pathname.startsWith("/insumos"))
+        if (window.location.pathname === "/" && !discoveryOnHome) home.setAttribute("aria-current", "page")
+        else home.removeAttribute("aria-current")
+        if (window.location.pathname.startsWith("/centros") || discoveryOnHome) centers.setAttribute("aria-current", "page")
+        else centers.removeAttribute("aria-current")
+        if (window.location.pathname === "/necesidades") needs.setAttribute("aria-current", "page")
+        else needs.removeAttribute("aria-current")
+        if (window.location.pathname.startsWith("/insumos")) supplies.setAttribute("aria-current", "page")
+        else supplies.removeAttribute("aria-current")
+      }
+
+      updateActiveNavigation()
+      window.addEventListener("hashchange", updateActiveNavigation)
+    </script>
   </body>
 </html>

@@ -1,0 +1,28 @@
+---
+import Base from "../../layouts/Base.astro"
+import CentrosList from "../../components/CentrosList.jsx"
+---
+<Base title="Centros comunitarios | Ayuda Coordinada" showHeading={false}>
+  <section class="route-page-header" aria-labelledby="centers-page-title">
+    <div>
+      <h1 id="centers-page-title">Elegí una ruta para ayudar</h1>
+      <p>
+        Acotá los centros comunitarios por departamento y municipio. La ubicación es
+        aproximada y cada publicación sigue marcada como no verificada.
+      </p>
+    </div>
+    <div class="route-board" aria-hidden="true">
+      <span>Departamento</span>
+      <span>Municipio</span>
+      <span>Centro</span>
+    </div>
+  </section>
+
+  <section class="centers-route-section" aria-labelledby="route-results-title">
+    <header class="section-intro">
+      <h2 id="route-results-title">Centros publicados</h2>
+      <p>Tu selección queda guardada en esta dirección para que puedas volver sin empezar de nuevo.</p>
+    </header>
+    <CentrosList client:load />
+  </section>
+</Base>

@@ -1,0 +1,29 @@
+---
+import Base from "../../layouts/Base.astro"
+import NecesidadesList from "../../components/NecesidadesList.jsx"
+---
+
+<Base title="Necesidades publicadas | Ayuda Coordinada" showHeading={false}>
+  <section class="route-page-header" aria-labelledby="needs-page-title">
+    <div>
+      <h1 id="needs-page-title">Encontrá una necesidad concreta</h1>
+      <p>
+        Revisá lo que cada centro comunitario necesita y acotá la lista por ubicación,
+        estado o centro. La información es publicada por cada centro y todavía no ha sido verificada.
+      </p>
+    </div>
+    <div class="route-board" aria-hidden="true">
+      <span>Departamento</span>
+      <span>Centro</span>
+      <span>Necesidad</span>
+    </div>
+  </section>
+
+  <section class="needs-route-section" aria-labelledby="needs-results-title">
+    <header class="section-intro">
+      <h2 id="needs-results-title">Necesidades publicadas</h2>
+      <p>Elegí los filtros que te ayuden a encontrar una publicación vigente para revisar.</p>
+    </header>
+    <NecesidadesList client:load />
+  </section>
+</Base>

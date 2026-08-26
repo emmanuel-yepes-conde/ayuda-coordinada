@@ -1,0 +1,83 @@
+schema: spec-driven
+project: ayuda-coordinada
+execution_mode: auto
+artifact_store:
+  mode: openspec
+delivery_strategy: auto-chain
+review_budget_lines: 800
+
+context: |
+  Stack: pnpm workspace on Node.js 20+ with Astro 5 and React 18 in apps/web.
+  Backend: Express 4 and Mongoose 8 in apps/api, backed by MongoDB 7 for local development.
+  Architecture: frontend Astro pages with React islands consume a separate REST API over fetch.
+  Language: JavaScript application code with an Astro base TypeScript configuration for the web package.
+  Testing and quality: no test runner, coverage tool, linter, formatter, or explicit type-check command is configured.
+  Build: pnpm build delegates to the Astro web build.
+
+strict_tdd: false
+
+testing:
+  detected: "2026-08-15"
+  strict_tdd: false
+  strict_tdd_reason: No test runner or test command is configured.
+  runner:
+    available: false
+    framework: null
+    command: null
+  layers:
+    unit:
+      available: false
+      tool: null
+    integration:
+      available: false
+      tool: null
+    e2e:
+      available: false
+      tool: null
+  coverage:
+    available: false
+    command: null
+  quality:
+    linter:
+      available: false
+      command: null
+    type_checker:
+      available: false
+      command: null
+    formatter:
+      available: false
+      command: null
+  build:
+    available: true
+    command: pnpm build
+
+rules:
+  explore:
+    - Evaluate Impeccable documentation, repository evidence, and Google Stitch capabilities before selecting a frontend approach.
+    - Record alternatives, constraints, and tradeoffs without installing dependencies or modifying application source.
+  proposal:
+    - Keep frontend scope explicit and include rollback considerations for risky changes.
+    - Respect the 800-line review budget and identify when auto-chained delivery is required.
+  specs:
+    - Use Given/When/Then for scenarios.
+    - Use RFC 2119 keywords for normative requirements.
+  design:
+    - Document architecture and tooling decisions with evidence and rationale.
+    - Before frontend implementation, require approved Google Stitch project, design-system, and screen evidence plus independent accessibility, responsive, API-fidelity, and privacy/trust checks.
+    - Treat Stitch as remote design evidence; do not claim repository-native editable source, offline reproducibility, deterministic exports, CLI lint/analyze parity, or accessibility proof.
+  tasks:
+    - Group tasks by phase and use hierarchical numbering.
+    - Keep each task completable in one focused session.
+    - Plan delivery as auto-chained review units when the review budget would be exceeded.
+  apply:
+    guidelines:
+      - Follow existing project patterns and approved SDD artifacts.
+      - Do not install Impeccable or modify application source before the planning artifacts approve that work.
+    tdd: false
+    test_command: ""
+  verify:
+    test_command: ""
+    build_command: pnpm build
+    coverage_threshold: 0
+  archive:
+    - Warn before merging destructive deltas.
